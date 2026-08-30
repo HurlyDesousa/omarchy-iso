@@ -2,6 +2,12 @@
 
 The Omarchy ISO is the only supported way to install Omarchy. It ships the Omarchy Configurator, installs Arch Linux, installs the Omarchy packages from the bundled mirror, runs target system setup in the chroot, creates the user, and runs `omarchy-setup-user` for that user.
 
+## Snapdragon / ASUS Vivobook S15 (aarch64)
+
+Official Omarchy ISOs are x86_64-only. This fork's [`aarch64-build.yml`](.github/workflows/aarch64-build.yml) produces an ARM64 ISO. The live install on an ASUS Vivobook S 15 S5507QA used [birkskyum/omarchy-iso PR 129](https://github.com/birkskyum/omarchy-iso/pull/129) artifact `omarchy-iso-aarch64-5`.
+
+See [docs/asus-vivobook-s15.md](docs/asus-vivobook-s15.md) for hardware status, LUKS, and fetching Qualcomm firmware from the official ASUS BSP (`bin/asus-vivobook-s15-firmware`). Do not commit `.mbn` / BSP blobs.
+
 ## Downloading the latest ISO
 
 See the ISO link on [omarchy.org](https://omarchy.org).

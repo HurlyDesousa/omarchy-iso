@@ -7,3 +7,8 @@ __pycache__/
 
 # Acceptance test harness artifacts
 test-runs/**
+# Qualcomm / ASUS firmware blobs — fetch from the official BSP, never vendor
+*.mbn
+SOCPackage*.exe
+asus-vivobook-fw.tar.gz
+/firmware-blobs/
