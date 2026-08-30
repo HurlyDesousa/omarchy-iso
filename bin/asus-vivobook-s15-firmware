@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Fetch the official ASUS S5507QA Qualcomm BSP, extract the Snapdragon X Elite
+# firmware blobs, and install them. Never vendors the blobs in git.
+set -euo pipefail
+
+DST="${DST:-/usr/lib/firmware/qcom/x1e80100/ASUSTeK/vivobook-s15}"
+WORK="${WORK:-/tmp/asus-vivobook-bsp}"
+BSP_URL="${BSP_URL:-https://dlcdnets.asus.com/pub/ASUS/nb/Image/Driver/DriverPackage/43699/SOCPackage_forWebSite_Qualcomm_Z_V1.318.7800.0_43699_1.exe?model=S5507QA}"
+BSP_SHA256="${BSP_SHA256:-7D8FA75780FE2A2FD90882AC7C4DCCA21152BA3CD4EB33183BFA6C72F4F20801}"
+BSP_NAME="SOCPackage_forWebSite_Qualcomm_Z_V1.318.7800.0_43699_1.exe"
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || {
+    echo "missing $1 (pacman -S --needed curl p7zip coreutils)" >&2
+    exit 1
+  }
+}
+
+need curl
+need sha256sum
+need 7z
+need install
+
+mkdir -p "$WORK" "$DST"
+cd "$WORK"
+
+if [[ ! -f $BSP_NAME ]]; then
+  echo "downloading ASUS S5507QA Qualcomm BSP V1.318.7800.0"
+  curl -L --fail -o "$BSP_NAME" "$BSP_URL"
+fi
+
+got=$(sha256sum "$BSP_NAME" | awk '{print toupper($1)}')
+if [[ $got != "$BSP_SHA256" ]]; then
+  echo "SHA-256 mismatch: got $got want $BSP_SHA256" >&2
+  exit 1
+fi
+
+# The .exe is a PE with a nested 7z at .rsrc/ZIP/103 (ARM64 LZMA2).
+rm -rf extracted nested
+mkdir -p extracted nested
+7z x -y -oextracted "$BSP_NAME" >/dev/null
+archive=$(find extracted -path '*rsrc/ZIP/103' -o -name '*.7z' | head -n1)
+if [[ -z $archive ]]; then
+  # 7z often dumps the nested archive as a file named 103
+  archive=$(find extracted -type f \( -name '103' -o -name '*.7z' \) | head -n1)
+fi
+if [[ -z $archive ]]; then
+  echo "could not find nested 7z inside the BSP PE" >&2
+  find extracted -type f | head >&2
+  exit 1
+fi
+7z x -y -onested "$archive" >/dev/null
+
+pick() {
+  local rel="$1"
+  local found
+  found=$(find nested -type f -path "*/$rel" | head -n1)
+  if [[ -z $found ]]; then
+    echo "missing in BSP: $rel" >&2
+    exit 1
+  fi
+  printf '%s\n' "$found"
+}
+
+ADSP="Driver/QualcommBSP/Subsystem/qcsubsys_ext_adsp8380_0324_Signed"
+CDSP="Driver/QualcommBSP/NPU/qcnspmcdm_ext_cdsp8380"
+GFX="Driver/QualcommBSP/GFX/qcdx8380"
+
+files=(
+  "$ADSP/qcadsp8380.mbn"
+  "$ADSP/adsp_dtbs.elf"
+  "$ADSP/adspr.jsn"
+  "$ADSP/adsps.jsn"
+  "$ADSP/adspua.jsn"
+  "$ADSP/battmgr.jsn"
+  "$CDSP/qccdsp8380.mbn"
+  "$CDSP/cdsp_dtbs.elf"
+  "$CDSP/cdspr.jsn"
+  "$GFX/qcdxkmsuc8380.mbn"
+  "$GFX/qcvss8380.mbn"
+)
+
+if [[ -f $DST/qcdxkmsuc8380.mbn ]]; then
+  cp -a "$DST/qcdxkmsuc8380.mbn" "$DST/qcdxkmsuc8380.mbn.lenovo-copy.bak"
+fi
+
+for rel in "${files[@]}"; do
+  src=$(pick "$rel")
+  install -m 644 "$src" "$DST/"
+done
+
+echo "installed ASUS Vivobook S15 firmware into $DST"
+ls -lh "$DST"
